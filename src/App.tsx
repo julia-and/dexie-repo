@@ -33,13 +33,14 @@ function useIdbWriteCount(docId: string) {
   const [count, setCount] = useState(0)
   useEffect(() => {
     const orig = IDBObjectStore.prototype.add
-    IDBObjectStore.prototype.add = function (value: unknown, key?: IDBValidKey) {
-      const result = orig.call(this, value, key)
-      if (this.name === '$docs.content_updates') {
+    function handler(this: IDBObjectStore, value: unknown, key?: IDBValidKey): IDBRequest {
+      // y-dexie stores updates as { k: parentId, ... } in $docs.content_updates
+      if (this.name === '$docs.content_updates' && (value as { k?: unknown })?.k === docId) {
         setCount((c) => c + 1)
       }
-      return result
+      return orig.call(this, value, key)
     }
+    IDBObjectStore.prototype.add = handler as typeof orig
     return () => {
       IDBObjectStore.prototype.add = orig
     }
